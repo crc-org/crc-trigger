@@ -2,15 +2,34 @@
 
 #set -x
 
-function verify_bundle_exist() {
+function check_bundle_url() {
     check_address=$1/$2
     echo "verify existing of $check_address"
-    valid_code=$(curl -s -fI -o /dev/null -w "%{http_code}" $check_address)
+    valid_code=$(curl -s -fIL -o /dev/null -w "%{http_code}" $check_address)
     echo $valid_code
     if [ $valid_code != 200 ]; then
-        echo "The url of $check_address not accessible"
+        return 1
+    fi
+}
+
+function verify_bundle_exist() {
+    if ! check_bundle_url $1 $2; then
+        echo "The url of $1/$2 not accessible"
         exit 1
     fi
+}
+
+# succeed when the bundle is reachable on any of the given base urls
+# (primary first, then fallbacks), same logic as the check-bundle-url task
+# used by the crc-qe-latest pipelines
+function verify_bundle_urls() {
+    for base_url in "$@"; do
+        if check_bundle_url $base_url/$bundle $bundleSha; then
+            return 0
+        fi
+    done
+    echo "The bundle $bundle is not accessible on any of the urls: $*"
+    exit 1
 }
 
 function create_yaml_file(){
@@ -32,6 +51,7 @@ function create_yaml_file(){
     else
         cp -r template/crc-latest-template-new.yaml $file
         sed -i'' -e "s#<Bundle-path>#${bundlePath}#g"  $file
+        sed -i'' -e "s#<Bundle-fallback1>#${bundleFallback1}#g"  $file
 
         arch="amd64"
         status=$pendingStatus
@@ -192,7 +212,8 @@ today=`date +"%Y%m%d"`
 bundleSha="sha256sum.txt"
 crcPR=''
 s3path="nightly/crc/$today"
-bundlePath="https://cdk-builds.usersys.redhat.com/builds/crc/bundles/$preset"
+bundlePath="https://storage-crc--runtime-int.apps.prod-scale-spoke1-aws-us-east-1.itup.redhat.com/crc/bundles/$preset"
+bundleFallback1="https://mirror.openshift.com/pub/openshift-v4/clients/crc/bundles/$preset"
 bundlePathArm="https://crcqe-asia.s3.ap-south-1.amazonaws.com/bundles/$preset"
 bundleShaArm=""
 purpose1=$purpose
@@ -215,7 +236,7 @@ elif [[ $purpose == 'interop-test' ]]; then
   verify_bundle_exist $bundlePath/$bundle $bundleShaArm
   s3path="nightly/ocp"
 else
-  verify_bundle_exist $bundlePath/$bundle $bundleSha
+  verify_bundle_urls $bundlePath $bundleFallback1
   verify_bundle_exist $bundlePathArm/$bundle $bundleSha
 
   if [[ $purpose == 'crc-pr-test' ]]; then

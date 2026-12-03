@@ -34,17 +34,23 @@ Point out the current value of the field that's about to change (`ocp-version` o
 
 ### 3. Validate the bundle exists
 
-Check that the bundle is available on the build server before patching:
+Check that the bundle is available on at least one of the bundle locations before patching (primary storage route first, then the fallbacks, same order the pipelines use):
 
 ```bash
-curl -s -fI -o /dev/null -w "%{http_code}" \
-  "https://cdk-builds.usersys.redhat.com/builds/crc/bundles/<bundle-type>/<version>/sha256sum.txt"
+for base in \
+  "https://storage-crc--runtime-int.apps.prod-scale-spoke1-aws-us-east-1.itup.redhat.com/crc/bundles" \
+  "https://mirror.openshift.com/pub/openshift-v4/clients/crc/bundles"; do
+  code=$(curl -s -fIL -o /dev/null -w "%{http_code}" \
+    "$base/<bundle-type>/<version>/sha256sum.txt")
+  echo "$base: $code"
+  [ "$code" == "200" ] && { echo "bundle found at $base"; break; }
+done
 ```
 
-Replace `<bundle-type>` with `openshift` or `microshift`, and `<version>` with the target version.
+Replace `<bundle-type>` with `openshift` or `microshift`, and `<version>` with the target version. Follow redirects (`-L`), `mirror.openshift.com` redirects to a CDN.
 
-- **200**: bundle exists, proceed.
-- **Anything else**: warn the user that the bundle doesn't appear to be available at that URL. Ask whether they want to proceed anyway or abort.
+- **200 on any location**: bundle exists, proceed.
+- **No 200 anywhere**: warn the user that the bundle doesn't appear to be available. Ask whether they want to proceed anyway or abort.
 
 ### 4. Apply the change
 

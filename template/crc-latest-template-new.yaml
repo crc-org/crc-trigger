@@ -28,6 +28,9 @@ spec:
     value: <SHA-FILE>
   - name: bundle-base-url
     value: "<Bundle-path>/<B-VERSION>"
+  - name: bundle-base-url-fallbacks
+    value:
+      - "<Bundle-fallback1>/<B-VERSION>"
   - name: crc-scm-pr
     value: "<CRC-PR>"
   - name: s3-path
