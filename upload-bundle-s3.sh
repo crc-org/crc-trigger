@@ -32,7 +32,7 @@ for i in ${presets[@]}; do
     file="test/upload-bundle-$i.yaml"
     cp -r template/upload-bundle-template.yaml $file
 
-    bundleUrl="https://cdk-builds.usersys.redhat.com/builds/crc/bundles/$i/${bundle_version}"
+    bundleUrl="https://storage-crc--runtime-int.apps.prod-scale-spoke1-aws-us-east-1.itup.redhat.com/crc/bundles/$i/${bundle_version}"
     if [ $i == "openshift" ]; then
         bundlename="crc_libvirt_${bundle_version}_arm64.crcbundle"
     else
